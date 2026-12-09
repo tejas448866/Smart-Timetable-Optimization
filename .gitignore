@@ -1,0 +1,12 @@
+node_modules/
+.env
+database/*.db
+backend/input.txt
+backend/output.txt
+backend/stdout.txt
+backend/stderr.txt
+backend/main
+mineverse-ai/
+*.zip
+.DS_Store
+Thumbs.db

@@ -1,0 +1,26 @@
+{
+  "name": "smart-timetable-optimizer",
+  "version": "1.0.0",
+  "description": "Smart Academic Timetable Optimization System with conflict-free scheduling engine, full-stack REST API, database, and interactive frontend",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "dev": "node backend/src/server.js",
+    "test": "node backend/test/api.test.js"
+  },
+  "keywords": [
+    "timetable",
+    "optimization",
+    "scheduler",
+    "college",
+    "fullstack",
+    "express"
+  ],
+  "author": "Tanmayi K T",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: smart-timetable-optimizer
+    env: node
+    plan: free
+    buildCommand: npm install && (cd backend && g++ -O3 main.cpp -o main || true)
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: NATIVE_ENGINE
+        value: "true"
