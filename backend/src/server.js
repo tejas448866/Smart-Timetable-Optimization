@@ -286,6 +286,37 @@ app.get('/api/timetable/latest', (req, res) => {
     res.json(latestTimetable);
 });
 
+app.get('/api/timetable/teacher/:name', (req, res) => {
+    try {
+        const teachers = db.getTeachers();
+        const targetName = decodeURIComponent(req.params.name || '').trim().toLowerCase();
+        const teacherObj = teachers.find(t => String(t.name).trim().toLowerCase() === targetName);
+        if (!teacherObj) {
+            return res.status(404).json({ success: false, error: 'Teacher not found.' });
+        }
+
+        if (!latestTimetable) {
+            const groups = db.getGroups();
+            const subjects = db.getSubjects();
+            const rooms = db.getRooms();
+            const settings = db.getSettings();
+            latestTimetable = runNativeOptimization({ groups, teachers, subjects, rooms, settings });
+        }
+
+        const entries = (latestTimetable.timetable || []).filter(
+            item => String(item.teacher).trim().toLowerCase() === targetName
+        );
+        res.json({
+            success: true,
+            teacher: teacherObj,
+            totalHours: entries.length,
+            timetable: entries
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
 // ==========================================
 // RESET DATABASE TO SAMPLE DEFAULTS
 // ==========================================

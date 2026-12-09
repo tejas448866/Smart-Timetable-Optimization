@@ -1316,3 +1316,250 @@ input:focus {
     color: #111 !important;
   }
 }
+
+
+/* Personal Teacher Timetable & All-Faculty Overview Matrix */
+.teacher-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 16px;
+}
+
+.teacher-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  flex: 1;
+  max-width: 420px;
+}
+
+.teacher-select-group label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+select {
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+select:focus {
+  border-color: var(--accent-indigo);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+}
+
+.teacher-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.teacher-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.teacher-pill:hover {
+  border-color: var(--accent-indigo);
+  color: var(--text-primary);
+}
+
+.teacher-pill.active {
+  background: linear-gradient(135deg, var(--accent-indigo), var(--accent-cyan));
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.teacher-personal-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.teacher-stat-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.teacher-stat-box span {
+  display: block;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.teacher-stat-box strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.unavailable-card {
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px dashed rgba(244, 63, 94, 0.35);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.unavailable-card strong {
+  font-size: 11px;
+  color: #fda4af;
+}
+
+.unavailable-card span {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.faculty-matrix-block {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.faculty-matrix-block h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.faculty-matrix-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+}
+
+.faculty-matrix-table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+}
+
+.faculty-matrix-table thead th {
+  background: #17213a;
+  color: var(--text-primary);
+  padding: 14px 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.faculty-matrix-table thead th small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.faculty-matrix-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.16s ease;
+}
+
+.faculty-matrix-row:hover {
+  background: rgba(99, 102, 241, 0.1);
+}
+
+.faculty-matrix-row.selected-row {
+  background: rgba(99, 102, 241, 0.18);
+}
+
+.faculty-matrix-table td {
+  padding: 14px 12px;
+  vertical-align: top;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.matrix-teacher-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.matrix-teacher-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.matrix-sections-count {
+  font-weight: 800;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.matrix-section-list {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.matrix-day-cell {
+  text-align: center !important;
+}
+
+.hours-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.free-periods-note {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.total-hours-cell {
+  background: rgba(99, 102, 241, 0.12);
+  text-align: center !important;
+  vertical-align: middle !important;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 15px !important;
+  font-weight: 800;
+  color: #e0e7ff !important;
+}

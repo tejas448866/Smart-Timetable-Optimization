@@ -46,6 +46,7 @@
       <button type="button" class="nav-btn" onclick="showSection('settings')">Settings</button>
       <button type="button" class="nav-btn" onclick="showSection('generate')">Generate</button>
       <button type="button" class="nav-btn" onclick="showSection('results')">Results</button>
+      <button type="button" class="nav-btn" onclick="showSection('teacherTimetable')">Teacher Timetable</button>
       <button type="button" class="nav-btn" onclick="showSection('calendar')">Calendar</button>
     </nav>
   </div>
@@ -153,6 +154,7 @@
           <button type="button" onclick="showSection('subjects')">Manage Subjects</button>
           <button type="button" onclick="showSection('rooms')">Manage Rooms</button>
           <button type="button" onclick="showSection('results')">View Results</button>
+          <button type="button" onclick="showSection('teacherTimetable')">Teacher Timetables</button>
           <button type="button" class="btn-reset" onclick="resetSampleData()">↺ Reset Sample Data</button>
         </div>
       </div>
@@ -302,6 +304,48 @@
             <div id="roomUtilization"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- PERSONAL TEACHER TIMETABLE & FACULTY MATRIX -->
+    <section id="teacherTimetable" class="section hidden">
+      <div class="results-top-bar">
+        <div>
+          <h2>Personal Teacher Timetable</h2>
+          <p class="section-desc">
+            Select any teacher to generate or view their personal weekly class schedule, free periods, and faculty workload matrix.
+          </p>
+        </div>
+        <div class="results-actions">
+          <button type="button" class="btn-secondary" onclick="exportPersonalTeacherCSV()">📥 Export Teacher CSV</button>
+          <button type="button" onclick="printTimetable()">🖨️ Print Schedule</button>
+        </div>
+      </div>
+
+      <div class="teacher-control-bar">
+        <div class="teacher-select-group">
+          <label for="personalTeacherSelect">Select Teacher</label>
+          <select id="personalTeacherSelect" onchange="onPersonalTeacherChange()">
+            <option value="">Choose a teacher...</option>
+          </select>
+        </div>
+        <button type="button" id="generatePersonalBtn" class="hero-primary" onclick="generatePersonalTeacherTimetable()">
+          ⚡ Generate Personal Timetable
+        </button>
+      </div>
+
+      <div id="teacherSelectorPills" class="teacher-pills"></div>
+
+      <div id="personalTeacherOutput"></div>
+
+      <div class="faculty-matrix-block">
+        <div class="matrix-heading-row">
+          <div>
+            <h3>All-Faculty Hours &amp; Free Periods Overview</h3>
+            <p class="section-desc">Click any teacher row to open their personal weekly timetable above.</p>
+          </div>
+        </div>
+        <div id="facultyMatrixOutput"></div>
       </div>
     </section>
 

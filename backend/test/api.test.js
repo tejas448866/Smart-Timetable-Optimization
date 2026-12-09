@@ -113,8 +113,17 @@ const server = app.listen(5001, async () => {
         assert.strictEqual(latestRes.timetable.length, timetable.length);
         console.log('  ✓ /api/timetable/latest returned verified cached timetable\n');
 
+        // 13. Fetch personal timetable for an individual teacher
+        console.log('Test 13: Fetch personal teacher timetable');
+        const teacherName = teachersRes.data[0].name;
+        const personalRes = await get(`/api/timetable/teacher/${encodeURIComponent(teacherName)}`);
+        assert.strictEqual(personalRes.success, true);
+        assert.strictEqual(personalRes.teacher.name, teacherName);
+        assert(Array.isArray(personalRes.timetable), 'Expected teacher timetable array');
+        console.log(`  ✓ /api/timetable/teacher/${teacherName} returned ${personalRes.totalHours} period(s)\n`);
+
         console.log('====================================================');
-        console.log('🎉 ALL 12 TESTS PASSED SUCCESSFULLY!');
+        console.log('🎉 ALL 13 TESTS PASSED SUCCESSFULLY!');
         console.log('====================================================\n');
         process.exit(0);
     } catch (err) {

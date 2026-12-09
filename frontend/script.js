@@ -66,6 +66,10 @@ function showSection(sectionId) {
             displayDateWiseTimetable(selectedDate);
         }
     }
+
+    if (sectionId === "teacherTimetable") {
+        renderTeacherTimetableSection();
+    }
 }
 
 // -------------------------------------------------------------
@@ -334,6 +338,8 @@ function displayTeachers() {
         `;
         container.appendChild(div);
     });
+
+    populateTeacherSelector();
 }
 
 // -------------------------------------------------------------
@@ -1034,6 +1040,7 @@ function displayTimetable() {
     });
 
     container.innerHTML = html;
+    renderTeacherTimetableSection();
 }
 
 function calculateOptimization() {
@@ -1624,3 +1631,444 @@ document.addEventListener("DOMContentLoaded", function () {
 
     initAppData();
 });
+
+
+// -------------------------------------------------------------
+// PERSONAL TEACHER TIMETABLE & FACULTY HOURS / FREE-PERIOD MATRIX
+// -------------------------------------------------------------
+let selectedPersonalTeacher = "";
+
+function extractSemestersFromGroupNames(groupNames) {
+    const sems = new Set();
+    groupNames.forEach(name => {
+        const match = String(name).match(/(\d+)/);
+        if (match) {
+            sems.add(`Sem ${match[1]}`);
+        }
+    });
+    return sems.size > 0 ? Array.from(sems) : ["Active Term"];
+}
+
+function isTeacherAvailableOnDay(teacher, dayName) {
+    if (!teacher || !teacher.availability) return true;
+    const avail = String(teacher.availability).toLowerCase();
+    const shortDay = dayName.substring(0, 3).toLowerCase();
+    return avail.includes(shortDay) || avail.includes(dayName.toLowerCase()) || avail.includes("all");
+}
+
+function populateTeacherSelector() {
+    const select = document.getElementById("personalTeacherSelect");
+    const pills = document.getElementById("teacherSelectorPills");
+    if (!select) return;
+
+    const previous = selectedPersonalTeacher || select.value;
+    select.innerHTML = `<option value="">Choose a teacher...</option>`;
+
+    teachers.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.name;
+        opt.textContent = `${t.name} — ${t.subject} (${t.availability})`;
+        select.appendChild(opt);
+    });
+
+    if (previous && teachers.some(t => t.name === previous)) {
+        selectedPersonalTeacher = previous;
+    } else if (teachers.length > 0) {
+        selectedPersonalTeacher = teachers[0].name;
+    } else {
+        selectedPersonalTeacher = "";
+    }
+    select.value = selectedPersonalTeacher;
+
+    if (pills) {
+        pills.innerHTML = "";
+        teachers.forEach(t => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `teacher-pill ${t.name === selectedPersonalTeacher ? "active" : ""}`;
+            btn.textContent = `${t.name} • ${t.subject}`;
+            btn.onclick = () => selectPersonalTeacher(t.name);
+            pills.appendChild(btn);
+        });
+    }
+}
+
+function selectPersonalTeacher(teacherName) {
+    selectedPersonalTeacher = teacherName;
+    const select = document.getElementById("personalTeacherSelect");
+    if (select) select.value = teacherName;
+    renderTeacherTimetableSection();
+}
+
+function onPersonalTeacherChange() {
+    const select = document.getElementById("personalTeacherSelect");
+    selectedPersonalTeacher = select ? select.value : "";
+    renderTeacherTimetableSection();
+}
+
+async function generatePersonalTeacherTimetable() {
+    const btn = document.getElementById("generatePersonalBtn");
+    const select = document.getElementById("personalTeacherSelect");
+    if (select && select.value) {
+        selectedPersonalTeacher = select.value;
+    }
+
+    if (!validateInput()) return;
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Optimizing Teacher Schedule...";
+    }
+
+    const workingDays = Number(document.getElementById("workingDays")?.value || 5);
+    const periodsPerDay = Number(document.getElementById("periodsPerDay")?.value || 6);
+
+    try {
+        let resultData = null;
+        if (backendAvailable) {
+            const response = await fetch(`${API_BASE}/api/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    groups,
+                    teachers,
+                    subjects,
+                    rooms,
+                    workingDays,
+                    periodsPerDay
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || "Optimization failed.");
+            }
+            resultData = data;
+        } else {
+            resultData = runLocalGeneration(workingDays, periodsPerDay);
+        }
+
+        generatedTimetable = resultData.timetable || [];
+        displayTimetable();
+        renderOptimizationResults(resultData);
+        renderTeacherTimetableSection();
+        showToast(
+            selectedPersonalTeacher
+                ? `Generated personal timetable for ${selectedPersonalTeacher}!`
+                : "Generated faculty timetables!",
+            "success"
+        );
+    } catch (err) {
+        showToast("error", err.message || "Could not generate personal timetable.");
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = "⚡ Generate Personal Timetable";
+        }
+    }
+}
+
+function renderTeacherTimetableSection() {
+    populateTeacherSelector();
+    displayPersonalTeacherGrid();
+    displayAllFacultyMatrix();
+}
+
+function displayPersonalTeacherGrid() {
+    const container = document.getElementById("personalTeacherOutput");
+    if (!container) return;
+
+    const teacherObj = teachers.find(t => t.name === selectedPersonalTeacher);
+    if (!teacherObj) {
+        container.innerHTML = `<div class="empty-state">Add teachers first or select one above to inspect their personal timetable.</div>`;
+        return;
+    }
+
+    if (generatedTimetable.length === 0) {
+        container.innerHTML = `
+            <div class="result-box">
+                <h3>${teacherObj.name} (${teacherObj.subject}) — Schedule Not Generated Yet</h3>
+                <p>Click <strong>⚡ Generate Personal Timetable</strong> above to solve conflict-free slots and build ${teacherObj.name}'s weekly timetable.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const workingDays = Number(document.getElementById("workingDays")?.value || 5);
+    const periodsPerDay = Number(document.getElementById("periodsPerDay")?.value || 6);
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].slice(0, workingDays);
+    const periodTimes = [
+        "9:00 AM - 10:00 AM",
+        "10:00 AM - 11:00 AM",
+        "11:15 AM - 12:15 PM",
+        "12:15 PM - 1:15 PM",
+        "2:00 PM - 3:00 PM",
+        "3:00 PM - 4:00 PM",
+        "4:00 PM - 5:00 PM",
+        "5:00 PM - 6:00 PM"
+    ];
+
+    const myEntries = generatedTimetable.filter(
+        item => String(item.teacher).trim().toLowerCase() === teacherObj.name.trim().toLowerCase()
+    );
+    const uniqueSections = [...new Set(myEntries.map(e => `${e.group} (${e.subject})`))];
+    const totalFree = Math.max(0, workingDays * periodsPerDay - myEntries.length);
+
+    let html = `
+        <div class="teacher-personal-stats">
+            <div class="teacher-stat-box">
+                <span>Faculty Member</span>
+                <strong>${teacherObj.name}</strong>
+            </div>
+            <div class="teacher-stat-box">
+                <span>Primary Subject</span>
+                <strong>${teacherObj.subject}</strong>
+            </div>
+            <div class="teacher-stat-box">
+                <span>Weekly Load</span>
+                <strong>${myEntries.length} hrs / ${totalFree} free</strong>
+            </div>
+            <div class="teacher-stat-box">
+                <span>Sections Assigned</span>
+                <strong>${uniqueSections.length} (${teacherObj.availability})</strong>
+            </div>
+        </div>
+
+        <div class="group-timetable">
+            <div class="timetable-header group-header">
+                <div>
+                    <h2>${teacherObj.name} — Personal Weekly Timetable</h2>
+                    <p>Primary Subject: ${teacherObj.subject} • Available: ${teacherObj.availability}</p>
+                </div>
+                <div class="timetable-badges">
+                    <span>${myEntries.length} Teaching Hours</span>
+                    <span>${uniqueSections.length} Section(s)</span>
+                </div>
+            </div>
+
+            <div class="professional-timetable-wrapper">
+                <table class="professional-timetable">
+                    <thead>
+                        <tr>
+                            <th class="time-header">PERIOD / TIME</th>
+                            ${days.map(d => `<th>${d}</th>`).join("")}
+                        </tr>
+                    </thead>
+                    <tbody>
+    `;
+
+    for (let period = 1; period <= periodsPerDay; period++) {
+        if (period === 3) {
+            html += `
+                <tr class="break-row short-break-row">
+                    <td class="break-time">11:00 AM - 11:15 AM</td>
+                    <td colspan="${days.length}">
+                        <div class="break-content">
+                            <span class="break-icon">☕</span>
+                            <div><strong>SHORT BREAK</strong><small>Refreshment &amp; Tea Break</small></div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+        if (period === 5) {
+            html += `
+                <tr class="break-row lunch-break-row">
+                    <td class="break-time">1:15 PM - 2:00 PM</td>
+                    <td colspan="${days.length}">
+                        <div class="break-content">
+                            <span class="break-icon">🍱</span>
+                            <div><strong>LUNCH BREAK</strong><small>Afternoon Lunch Time</small></div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        html += `
+            <tr>
+                <td class="period-info">
+                    <strong>Period ${period}</strong>
+                    <span>${periodTimes[period - 1] || "Class Hour"}</span>
+                </td>
+        `;
+
+        days.forEach(day => {
+            const item = myEntries.find(e => e.day === day && Number(e.period) === period);
+            if (item) {
+                const isLab = String(item.room || "").toLowerCase().includes("lab") ||
+                              String(item.roomType || "").toLowerCase().includes("lab");
+                html += `
+                    <td class="timetable-cell ${isLab ? "lab-cell" : ""}">
+                        <div class="subject-card ${isLab ? "lab-card" : ""}">
+                            <strong>${item.subject}</strong>
+                            <span class="teacher-name">👥 Section: ${item.group}</span>
+                            <div class="class-details">
+                                <span>🏫 ${item.room}</span>
+                            </div>
+                        </div>
+                    </td>
+                `;
+            } else if (!isTeacherAvailableOnDay(teacherObj, day)) {
+                html += `
+                    <td class="timetable-cell free-cell">
+                        <div class="subject-card unavailable-card">
+                            <strong>OFF / UNAVAILABLE</strong>
+                            <span>Outside ${teacherObj.availability}</span>
+                        </div>
+                    </td>
+                `;
+            } else {
+                html += `
+                    <td class="timetable-cell free-cell">
+                        <div class="subject-card free-card">
+                            <strong>FREE</strong>
+                            <span>P${period} Open</span>
+                        </div>
+                    </td>
+                `;
+            }
+        });
+
+        html += `</tr>`;
+    }
+
+    html += `
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    container.innerHTML = html;
+}
+
+function displayAllFacultyMatrix() {
+    const container = document.getElementById("facultyMatrixOutput");
+    if (!container) return;
+
+    if (teachers.length === 0) {
+        container.innerHTML = `<div class="empty-state">No teachers configured yet.</div>`;
+        return;
+    }
+
+    const workingDays = Number(document.getElementById("workingDays")?.value || 5);
+    const periodsPerDay = Number(document.getElementById("periodsPerDay")?.value || 6);
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].slice(0, workingDays);
+
+    let rowsHtml = "";
+    teachers.forEach(teacherObj => {
+        const myEntries = generatedTimetable.filter(
+            item => String(item.teacher).trim().toLowerCase() === teacherObj.name.trim().toLowerCase()
+        );
+
+        // Sections Taken (from generated timetable or fallback to configured subjects)
+        const pairSet = new Set();
+        const groupSet = new Set();
+        myEntries.forEach(e => {
+            pairSet.add(`${e.group} — ${e.subject}`);
+            groupSet.add(e.group);
+        });
+        if (pairSet.size === 0) {
+            subjects
+                .filter(s => String(s.teacher).trim().toLowerCase() === teacherObj.name.trim().toLowerCase())
+                .forEach(s => {
+                    const grp = s.group || s.group_name;
+                    pairSet.add(`${grp} — ${s.name}`);
+                    groupSet.add(grp);
+                });
+        }
+
+        const sectionPairs = Array.from(pairSet);
+        const semesters = extractSemestersFromGroupNames(Array.from(groupSet));
+        const isSelected = teacherObj.name === selectedPersonalTeacher;
+
+        let dayCells = "";
+        days.forEach(day => {
+            const busyPeriods = new Set(
+                myEntries.filter(e => e.day === day).map(e => Number(e.period))
+            );
+            const hoursWorked = busyPeriods.size;
+            const freePeriods = [];
+            for (let p = 1; p <= periodsPerDay; p++) {
+                if (!busyPeriods.has(p)) freePeriods.push(`P${p}`);
+            }
+            const freeText =
+                hoursWorked === 0
+                    ? "Free all day"
+                    : freePeriods.length > 0
+                    ? `Free: ${freePeriods.join(", ")}`
+                    : "Fully booked";
+
+            dayCells += `
+                <td class="matrix-day-cell">
+                    <span class="hours-pill">${hoursWorked} h</span>
+                    <div class="free-periods-note">${freeText}</div>
+                </td>
+            `;
+        });
+
+        rowsHtml += `
+            <tr class="faculty-matrix-row ${isSelected ? "selected-row" : ""}" onclick="selectPersonalTeacher('${teacherObj.name.replace(/'/g, "\\'")}')">
+                <td>
+                    <div class="matrix-teacher-name">${teacherObj.name}</div>
+                    <div class="matrix-teacher-sub">${teacherObj.subject}</div>
+                </td>
+                <td>
+                    <div class="matrix-sections-count">${groupSet.size || sectionPairs.length}</div>
+                    <div class="matrix-section-list">${sectionPairs.join("<br>") || "No classes assigned"}</div>
+                </td>
+                <td>${semesters.join("<br>")}</td>
+                ${dayCells}
+                <td class="total-hours-cell">${myEntries.length} h</td>
+            </tr>
+        `;
+    });
+
+    container.innerHTML = `
+        <div class="faculty-matrix-wrapper">
+            <table class="faculty-matrix-table">
+                <thead>
+                    <tr>
+                        <th>Teacher</th>
+                        <th>Sections Taken</th>
+                        <th>Semesters</th>
+                        ${days.map(d => `<th>${d}<small>hours worked / free periods</small></th>`).join("")}
+                        <th>Total Hours / Week</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+function exportPersonalTeacherCSV() {
+    const teacherObj = teachers.find(t => t.name === selectedPersonalTeacher);
+    if (!teacherObj) {
+        showToast("error", "Please select a teacher first.");
+        return;
+    }
+    const myEntries = generatedTimetable.filter(
+        item => String(item.teacher).trim().toLowerCase() === teacherObj.name.trim().toLowerCase()
+    );
+    if (myEntries.length === 0) {
+        showToast("error", `Generate a timetable first to export ${teacherObj.name}'s schedule.`);
+        return;
+    }
+
+    let csv = "Teacher,Day,Period,Time,Subject,Group,Room,RoomType\n";
+    myEntries.forEach(item => {
+        csv += `"${teacherObj.name}","${item.day}",${item.period},"${getCalendarPeriodTime(Number(item.period))}","${item.subject}","${item.group}","${item.room}","${item.roomType || 'CLASSROOM'}"\n`;
+    });
+
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${teacherObj.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_personal_timetable.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("success", `Exported ${teacherObj.name}'s personal timetable CSV!`);
+}
