@@ -4,62 +4,90 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Timetable Optimizer</title>
+  <title>Smart Timetable Optimizer — Automated Scheduling Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-  <header>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header class="site-header">
     <div class="header-content">
-      <div>
-        <h1>Smart Timetable Optimizer</h1>
-        <p>Automated Timetable Generation System</p>
+      <div class="brand-lockup">
+        <div class="brand-badge" aria-hidden="true">⚡</div>
+        <div>
+          <h1>Smart Timetable Optimizer</h1>
+          <p>Conflict-Free Academic Scheduling &amp; Resource Intelligence</p>
+        </div>
       </div>
-      <div class="backend-badge" id="backendStatus">
-        <span class="status-dot connecting"></span>
-        <span id="backendStatusText">Connecting to API...</span>
+
+      <div class="header-actions">
+        <div class="backend-badge" id="backendStatus">
+          <span class="status-dot connecting"></span>
+          <span id="backendStatusText">Connecting to API...</span>
+        </div>
+        <button type="button" class="header-cta" onclick="showSection('generate')">
+          ⚡ Optimize Now
+        </button>
       </div>
     </div>
   </header>
 
-  <nav id="navbar">
-    <button type="button" class="nav-btn active" onclick="showSection('dashboard')">Dashboard</button>
-    <button type="button" class="nav-btn" onclick="showSection('groups')">Groups</button>
-    <button type="button" class="nav-btn" onclick="showSection('teachers')">Teachers</button>
-    <button type="button" class="nav-btn" onclick="showSection('subjects')">Subjects</button>
-    <button type="button" class="nav-btn" onclick="showSection('rooms')">Rooms</button>
-    <button type="button" class="nav-btn" onclick="showSection('settings')">Settings</button>
-    <button type="button" class="nav-btn" onclick="showSection('generate')">Generate</button>
-    <button type="button" class="nav-btn" onclick="showSection('results')">Results</button>
-    <button type="button" class="nav-btn" onclick="showSection('calendar')">Calendar</button>
-  </nav>
+  <div class="nav-shell">
+    <nav id="navbar" aria-label="Primary Workspace Navigation">
+      <button type="button" class="nav-btn active" onclick="showSection('dashboard')">Dashboard</button>
+      <button type="button" class="nav-btn" onclick="showSection('groups')">Groups</button>
+      <button type="button" class="nav-btn" onclick="showSection('teachers')">Teachers</button>
+      <button type="button" class="nav-btn" onclick="showSection('subjects')">Subjects</button>
+      <button type="button" class="nav-btn" onclick="showSection('rooms')">Rooms</button>
+      <button type="button" class="nav-btn" onclick="showSection('settings')">Settings</button>
+      <button type="button" class="nav-btn" onclick="showSection('generate')">Generate</button>
+      <button type="button" class="nav-btn" onclick="showSection('results')">Results</button>
+      <button type="button" class="nav-btn" onclick="showSection('calendar')">Calendar</button>
+    </nav>
+  </div>
 
   <main>
     <div id="toastNotification" class="toast hidden"></div>
 
+    <!-- DASHBOARD -->
     <section id="dashboard" class="section dashboard-section">
       <div class="dashboard-hero">
         <div class="hero-content">
-          <span class="hero-badge">SMART ACADEMIC SCHEDULING</span>
-          <h2>Welcome to Smart Timetable Optimizer</h2>
+          <span class="hero-badge">SMART ACADEMIC SCHEDULING ENGINE</span>
+          <h2>Build Zero-Conflict Timetables in Seconds</h2>
           <p>
-            Generate conflict-free, optimized college timetables while managing
-            groups, teachers, subjects, rooms and academic calendar dates.
+            Coordinate student sections, faculty availability, laboratory constraints, and
+            academic holidays automatically using our C++ &amp; REST constraint solver.
           </p>
           <div class="hero-actions">
             <button type="button" class="hero-primary" onclick="showSection('generate')">
-              Generate Timetable
+              ⚡ Generate Timetable
             </button>
             <button type="button" class="hero-secondary" onclick="showSection('calendar')">
               Open Calendar
             </button>
+            <button type="button" class="hero-secondary" onclick="showSection('results')">
+              View Latest Results
+            </button>
           </div>
         </div>
+
         <div class="hero-visual" aria-hidden="true">
-          <div class="hero-calendar-icon">▦</div>
+          <div class="hero-preview-grid">
+            <div class="preview-slot slot-a"><span>MON P1</span><strong>Algorithms • LAB1</strong></div>
+            <div class="preview-slot slot-b"><span>TUE P2</span><strong>Math III • R101</strong></div>
+            <div class="preview-slot slot-c"><span>WED P4</span><strong>DBMS Lab • LAB2</strong></div>
+          </div>
           <div class="hero-floating-card">
-            <strong id="scheduleSummary">Conflict-Free</strong>
-            <span>Weekly Schedule</span>
+            <div class="hero-calendar-icon">▦</div>
+            <div>
+              <strong id="scheduleSummary">Conflict-Free</strong>
+              <span>Weekly Schedule Solver</span>
+            </div>
           </div>
         </div>
       </div>
@@ -67,9 +95,9 @@
       <div class="dashboard-heading">
         <div>
           <h2>System Overview</h2>
-          <p>Current database records available for timetable generation</p>
+          <p>Live database records synchronized from SQLite persistence</p>
         </div>
-        <span class="dashboard-status"><span class="status-dot-sm"></span> System Ready</span>
+        <span class="dashboard-status"><span class="status-dot-sm"></span> Engine Ready</span>
       </div>
 
       <div class="dashboard-cards">
@@ -80,7 +108,7 @@
           </div>
           <h3>Groups</h3>
           <p id="studentCount">0</p>
-          <div class="card-footer"><span>Student groups</span><span>→</span></div>
+          <div class="card-footer"><span>Manage sections</span><span>→</span></div>
         </div>
 
         <div class="card dashboard-card teachers-card" onclick="showSection('teachers')" style="cursor: pointer;">
@@ -90,7 +118,7 @@
           </div>
           <h3>Teachers</h3>
           <p id="teacherCount">0</p>
-          <div class="card-footer"><span>Teaching staff</span><span>→</span></div>
+          <div class="card-footer"><span>Manage faculty</span><span>→</span></div>
         </div>
 
         <div class="card dashboard-card subjects-card" onclick="showSection('subjects')" style="cursor: pointer;">
@@ -100,7 +128,7 @@
           </div>
           <h3>Subjects</h3>
           <p id="subjectCount">0</p>
-          <div class="card-footer"><span>Subjects configured</span><span>→</span></div>
+          <div class="card-footer"><span>Configure courses</span><span>→</span></div>
         </div>
 
         <div class="card dashboard-card rooms-card" onclick="showSection('rooms')" style="cursor: pointer;">
@@ -110,14 +138,14 @@
           </div>
           <h3>Rooms</h3>
           <p id="roomCount">0</p>
-          <div class="card-footer"><span>Available rooms</span><span>→</span></div>
+          <div class="card-footer"><span>Rooms &amp; labs</span><span>→</span></div>
         </div>
       </div>
 
       <div class="quick-access">
         <div>
-          <h3>Quick Access & Database Controls</h3>
-          <p>Manage your timetable system and sync with backend database.</p>
+          <h3>Quick Access &amp; Database Controls</h3>
+          <p>Jump straight to any module or restore the default sample academic dataset.</p>
         </div>
         <div class="quick-buttons">
           <button type="button" onclick="showSection('groups')">Manage Groups</button>
@@ -130,58 +158,83 @@
       </div>
     </section>
 
+    <!-- GROUPS -->
     <section id="groups" class="section hidden">
-      <h2>Student Groups</h2>
-      <p class="section-desc">Manage class sections and student counts. Data is persistently stored in the database.</p>
+      <div class="section-header">
+        <div>
+          <h2>Student Groups</h2>
+          <p class="section-desc">Manage class sections and student capacities stored persistently in SQLite.</p>
+        </div>
+      </div>
       <div class="form-row">
         <input type="text" id="groupName" placeholder="Group Name (e.g. ISE-A)">
-        <input type="number" id="groupCount" placeholder="Number of Students (e.g. 60)" min="1">
-        <button type="button" onclick="addGroup()">Add Group</button>
+        <input type="number" id="groupCount" placeholder="Students (e.g. 60)" min="1">
+        <button type="button" onclick="addGroup()">+ Add Group</button>
       </div>
-      <div id="groupList"></div>
+      <div id="groupList" class="data-list"></div>
     </section>
 
+    <!-- TEACHERS -->
     <section id="teachers" class="section hidden">
-      <h2>Teachers</h2>
-      <p class="section-desc">Manage faculty details, primary subject, and available days (e.g. Mon,Tue,Wed).</p>
+      <div class="section-header">
+        <div>
+          <h2>Teachers</h2>
+          <p class="section-desc">Manage faculty members, primary subject expertise, and available weekdays (e.g. Mon,Tue,Wed).</p>
+        </div>
+      </div>
       <div class="form-row">
         <input type="text" id="teacherName" placeholder="Teacher Name (e.g. RAVI)">
         <input type="text" id="teacherSubject" placeholder="Subject (e.g. MATHEMATICS)">
         <input type="text" id="teacherAvailability" placeholder="Availability (e.g. Mon,Tue,Wed)">
-        <button type="button" onclick="addTeacher()">Add Teacher</button>
+        <button type="button" onclick="addTeacher()">+ Add Teacher</button>
       </div>
-      <div id="teacherList"></div>
+      <div id="teacherList" class="data-list"></div>
     </section>
 
+    <!-- SUBJECTS -->
     <section id="subjects" class="section hidden">
-      <h2>Subjects</h2>
-      <p class="section-desc">Assign subjects to teachers, student groups, room types, and required weekly periods.</p>
+      <div class="section-header">
+        <div>
+          <h2>Subjects</h2>
+          <p class="section-desc">Assign courses to teachers, student groups, room types, and weekly period targets.</p>
+        </div>
+      </div>
       <div class="form-row">
         <input type="text" id="subjectName" placeholder="Subject Name">
         <input type="text" id="subjectTeacher" placeholder="Teacher Name">
-        <input type="number" id="subjectPeriods" placeholder="Periods Per Week" min="1" max="20">
+        <input type="number" id="subjectPeriods" placeholder="Periods / Week" min="1" max="20">
         <input type="text" id="subjectGroup" placeholder="Assigned Group">
         <input type="text" id="subjectRoomType" placeholder="Room Type (CLASSROOM or LAB)">
-        <button type="button" onclick="addSubject()">Add Subject</button>
+        <button type="button" onclick="addSubject()">+ Add Subject</button>
       </div>
-      <div id="subjectList"></div>
+      <div id="subjectList" class="data-list"></div>
     </section>
 
+    <!-- ROOMS -->
     <section id="rooms" class="section hidden">
-      <h2>Rooms</h2>
-      <p class="section-desc">Define classrooms and laboratories with seating capacities and facility types.</p>
+      <div class="section-header">
+        <div>
+          <h2>Rooms &amp; Laboratories</h2>
+          <p class="section-desc">Define classrooms and labs with seating capacities and room types.</p>
+        </div>
+      </div>
       <div class="form-row">
         <input type="text" id="roomName" placeholder="Room Name (e.g. ROOM101, LAB1)">
         <input type="number" id="roomCapacity" placeholder="Capacity (e.g. 60)" min="1">
-        <input type="text" id="roomType" placeholder="Room Type (CLASSROOM or LAB)">
-        <button type="button" onclick="addRoom()">Add Room</button>
+        <input type="text" id="roomType" placeholder="Type (CLASSROOM or LAB)">
+        <button type="button" onclick="addRoom()">+ Add Room</button>
       </div>
-      <div id="roomList"></div>
+      <div id="roomList" class="data-list"></div>
     </section>
 
+    <!-- SETTINGS -->
     <section id="settings" class="section hidden">
-      <h2>Timetable Settings</h2>
-      <p class="section-desc">Configure weekly schedule limits. Saved settings are used by the optimization engine.</p>
+      <div class="section-header">
+        <div>
+          <h2>Timetable Settings</h2>
+          <p class="section-desc">Configure weekly schedule limits passed directly into the optimization engine.</p>
+        </div>
+      </div>
       <div class="settings-form">
         <div class="form-group">
           <label for="workingDays">Working Days (Per Week)</label>
@@ -196,44 +249,63 @@
       </div>
     </section>
 
+    <!-- GENERATE -->
     <section id="generate" class="section hidden">
-      <h2>Generate Timetable</h2>
-      <p>Click below to invoke the backend optimization engine. The server evaluates conflict-free schedules, optimizes
-        room suitability, balances faculty workloads, and spreads student classes evenly.</p>
-      <div class="generate-action-box">
-        <button type="button" id="generateBtn" class="btn-generate" onclick="generateTimetable()">
-          ⚡ Run Optimization Engine
-        </button>
-        <div id="generateLoader" class="loader-container hidden">
-          <div class="spinner"></div>
-          <span>Solving constraints & optimizing schedule...</span>
+      <div class="generate-card">
+        <span class="hero-badge">CONSTRAINT SOLVER</span>
+        <h2>Generate Conflict-Free Timetable</h2>
+        <p class="generate-desc">
+          Invoke the backend C++ / JavaScript constraint solver. It checks zero teacher collisions,
+          room capacity fit, availability windows, and spreads lectures evenly across the week.
+        </p>
+        <div class="generate-action-box">
+          <button type="button" id="generateBtn" class="btn-generate" onclick="generateTimetable()">
+            ⚡ Run Optimization Engine
+          </button>
+          <div id="generateLoader" class="loader-container hidden">
+            <div class="spinner"></div>
+            <span>Solving constraints &amp; optimizing schedule...</span>
+          </div>
         </div>
+        <p id="searchProcess" class="search-process-text"></p>
       </div>
-      <p id="searchProcess"></p>
     </section>
 
+    <!-- RESULTS -->
     <section id="results" class="section hidden">
       <div class="results-top-bar">
-        <h2>Generated Timetable</h2>
+        <div>
+          <h2>Generated Timetable</h2>
+          <p class="section-desc">Inspect weekly schedules, export CSV, or print clean hardcopies.</p>
+        </div>
         <div class="results-actions">
-          <button type="button" onclick="exportCSV()">📥 Export CSV</button>
+          <button type="button" class="btn-secondary" onclick="exportCSV()">📥 Export CSV</button>
           <button type="button" onclick="printTimetable()">🖨️ Print Timetable</button>
         </div>
       </div>
+
       <div id="timetableOutput"></div>
 
-      <h2>Optimization Summary</h2>
-      <div id="optimizationSummary"></div>
-      <div id="scoreBreakdown"></div>
-
-      <h2>Teacher Workload</h2>
-      <div id="teacherWorkload"></div>
-
-      <h2>Room Utilization</h2>
-      <div id="roomUtilization"></div>
+      <div class="analytics-section">
+        <div class="analytics-grid">
+          <div class="analytics-card">
+            <h2>Optimization Summary</h2>
+            <div id="optimizationSummary"></div>
+            <div id="scoreBreakdown"></div>
+          </div>
+          <div class="analytics-card">
+            <h2>Teacher Workload</h2>
+            <div id="teacherWorkload"></div>
+          </div>
+          <div class="analytics-card">
+            <h2>Room Utilization</h2>
+            <div id="roomUtilization"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Academic Calendar -->
+    <!-- ACADEMIC CALENDAR -->
     <section id="calendar" class="section hidden">
       <div class="calendar-title-row">
         <div>
@@ -249,9 +321,9 @@
       </div>
 
       <div class="calendar-controls">
-        <button type="button" onclick="previousCalendarMonth()">← Previous</button>
+        <button type="button" class="btn-secondary" onclick="previousCalendarMonth()">← Previous</button>
         <h3 id="calendarMonthTitle"></h3>
-        <button type="button" onclick="nextCalendarMonth()">Next →</button>
+        <button type="button" class="btn-secondary" onclick="nextCalendarMonth()">Next →</button>
       </div>
 
       <div class="calendar-legend">
@@ -276,7 +348,7 @@
           <input type="date" id="holidayDate">
           <input type="text" id="holidayName" placeholder="Holiday Name (e.g. Republic Day)">
           <input type="text" id="holidayType" placeholder="Holiday Type (e.g. Public Holiday)">
-          <button type="button" onclick="addCustomHoliday()">Add Holiday</button>
+          <button type="button" onclick="addCustomHoliday()">+ Add Holiday</button>
         </div>
         <div id="holidayList" class="holiday-list"></div>
       </div>
