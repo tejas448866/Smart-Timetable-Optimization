@@ -14,14 +14,12 @@
 
 ## 📋 Features
 
-- **Conflict-Free Timetable Generation:** Prevents student group collisions, teacher collisions, and classroom/laboratory double-booking.
-- **Academic Calendar Integration:** Interactive monthly calendar view with working days, public holidays, and date-wise timetable lookup.
-- **Faculty Availability & Workload Balancing:** Optimizes teacher availability and balances teaching periods across working days.
-- **Room Capacity & Type Matching:** Automatically assigns classrooms or laboratories based on capacity and subject room types.
-- **Optimization Scoring Engine:** Evaluates room suitability (20 pts), teacher workload (25 pts), subject spread (30 pts), and consecutive period distribution (25 pts) for a total score out of 100.
-- **Export & Print:** Export timetable to CSV (`smart_timetable.csv`) or print cleanly formatted schedules for physical posting.
-- **Full-Stack REST Architecture:** Frontend seamlessly talks to an Express backend with an embedded SQLite database (zero-setup) and supports MySQL / PostgreSQL via environment variables.
-- **Dual Engine Architecture:** Runs native C++ binary (`main.exe` / `main`) with an identical high-performance JavaScript engine fallback.
+- **Shared Persistent Collaboration & Live Sync:** Anyone opening the link can add, edit, or delete classes, teachers, subjects, rooms, working hours, and timetable slots. Changes save immediately to SQLite (`node:sqlite` with WAL mode) and push in real time via Server-Sent Events (`GET /api/events`) plus `GET /api/sync` polling fallback so all open browsers see updates live.
+- **Multi-Branch & Both Semesters:** Separate selectable workspaces per Branch (`ISE`, `CSE`, `ECE`, `AIML`) and Semester (`Odd Semester`, `Even Semester`), while preventing concurrent-semester teacher & campus-room double-booking across branches.
+- **Personal Teacher Timetable Builder & Cross-Branch Matrix:** Generate a custom schedule for any individual teacher by entering branch, semester, availability, subjects, sections, and constraints, or inspect the All-Faculty Weekly Hours & Free-Period Matrix.
+- **Conflict & Unscheduled Reason Diagnostics:** Validates teacher collisions, student group overlaps, room double-bookings, and teacher unavailability, clearly explaining why any unscheduled class could not be placed.
+- **Interactive Demo & Strict Dual-Color UI:** Step-by-step Demo guide with 1-click switching between rich sample data and a clean custom workspace, styled in strict Deep Royal Blue & Warm Cream.
+- **Export & Print:** Export class or personal teacher timetables to CSV or print cleanly.
 
 ---
 
@@ -92,16 +90,19 @@ Smart-Timetable-Optimization-main/
 
 1. **Automatic Discovery & Relative Paths:**
    The frontend dynamically resolves `window.API_BASE_URL` or defaults to the same host (`/api`). This ensures it works seamlessly both on `http://localhost:5000` and across any deployed domain (such as Cloudflare, Render, or Vercel).
-2. **REST Endpoints:**
-   - `GET /api/health`: Health status and database connectivity check.
-   - `GET /api/groups`, `POST /api/groups`, `DELETE /api/groups/:id`: Student group management.
-   - `GET /api/teachers`, `POST /api/teachers`, `DELETE /api/teachers/:id`: Faculty details and availability.
-   - `GET /api/subjects`, `POST /api/subjects`, `DELETE /api/subjects/:id`: Academic course configurations.
-   - `GET /api/rooms`, `POST /api/rooms`, `DELETE /api/rooms/:id`: Classrooms and laboratory inventory.
-   - `GET /api/calendar/holidays`, `POST /api/calendar/holidays`, `DELETE /api/calendar/holidays/:id`: Academic holiday scheduling.
-   - `GET /api/settings`, `POST /api/settings`: Working days and periods per day configurations.
-   - `POST /api/generate`: Runs the optimization engine, returning conflict-free assignments and evaluation scores.
-   - `POST /api/reset`: Resets database to sample default records.
+2. **REST & Real-Time Endpoints:**
+   - `GET /api/health`: Health status, sync version, and database counts per scope.
+   - `GET /api/events` & `GET /api/sync`: Live SSE updates and version polling for multi-user collaboration.
+   - `GET /api/groups`, `POST /api/groups`, `PUT /api/groups/:id`, `DELETE /api/groups/:id`: Student group management per branch & semester.
+   - `GET /api/teachers`, `POST /api/teachers`, `PUT /api/teachers/:id`, `DELETE /api/teachers/:id`: Faculty details and availability per branch & semester.
+   - `GET /api/subjects`, `POST /api/subjects`, `PUT /api/subjects/:id`, `DELETE /api/subjects/:id`: Subject assignments per branch & semester.
+   - `GET /api/rooms`, `POST /api/rooms`, `PUT /api/rooms/:id`, `DELETE /api/rooms/:id`: Shared campus classrooms and laboratories.
+   - `GET /api/calendar/holidays`, `POST /api/calendar/holidays`, `DELETE /api/calendar/holidays/:id`: Shared academic holiday scheduling.
+   - `GET /api/settings`, `POST /api/settings`, `PUT /api/settings`: Scoped working days and periods per day.
+   - `POST /api/generate`, `POST /api/generate-teacher`: Runs conflict-checked timetable optimization and persists results to SQLite.
+   - `GET /api/timetable/latest`, `PUT /api/timetable/latest`: Reads or collaboratively edits saved timetables.
+   - `GET /api/timetable/teacher/:name`: Returns personal teacher schedules across branches and semesters.
+   - `POST /api/reset`: Switches between full `sample` data and a clean `custom` workspace for the selected branch & semester.
 3. **Optimized Timetable Flow:**
    When the user clicks **Run Optimization Engine**:
    - The frontend triggers `POST /api/generate`.
@@ -162,24 +163,22 @@ Create or edit `.env` in the root directory:
 PORT=5000
 NODE_ENV=production
 NATIVE_ENGINE=true
-
-# Optional MySQL Configuration (leave commented to use embedded SQLite)
-# DB_TYPE=mysql
-# DB_HOST=localhost
-# DB_PORT=3306
-# DB_USER=root
-# DB_PASSWORD=your_password
-# DB_NAME=SmartTimetableDB
+ALLOWED_ORIGINS=*
+# Optional: point SQLite to a persistent mounted volume (recommended on Render/Docker)
+# DATABASE_PATH=/var/data/timetable.db
 ```
+
+### Persistence Note for Cloud Hosting
+SQLite writes to `database/timetable.db` by default (or `/tmp/timetable.db` when `VERCEL` is set). For permanent shared persistence across container restarts/redeploys on Render or Railway, attach a persistent disk and set `DATABASE_PATH=/var/data/timetable.db`.
 
 ---
 
 ## 📦 Cloud Deployment Guide
 
 ### Deploying to Render / Railway / Docker
-1. Push this repository to GitHub.
+1. Push this repository to GitHub (`git push origin main`).
 2. In Render or Railway, choose **New Web Service** and link your repo.
-3. The included `Dockerfile` or `render.yaml` automatically installs dependencies, builds the C++ solver, and launches the server.
+3. Attach a persistent disk mounted at `/var/data` and set `DATABASE_PATH=/var/data/timetable.db` so collaborative edits persist across restarts and deploys.
 
 ### Deploying to Vercel
 1. Run `npx vercel` or connect your GitHub repository in the Vercel Dashboard.

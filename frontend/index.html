@@ -1,405 +1,630 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Timetable Optimizer — Automated Scheduling Engine</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Timetable Optimizer — Shared Academic Scheduler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
-
 <body>
-  <div class="ambient-bg" aria-hidden="true"></div>
+  <div id="toastNotification" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <!-- Top Header -->
   <header class="site-header">
     <div class="header-content">
       <div class="brand-lockup">
-        <div class="brand-badge" aria-hidden="true">⚡</div>
+        <div class="brand-badge" aria-hidden="true">📅</div>
         <div>
           <h1>Smart Timetable Optimizer</h1>
-          <p>Conflict-Free Academic Scheduling &amp; Resource Intelligence</p>
+          <p class="subtitle">Multi-Branch • Odd &amp; Even Semesters • Live Shared Scheduling</p>
         </div>
       </div>
 
       <div class="header-actions">
-        <div class="backend-badge" id="backendStatus">
-          <span class="status-dot connecting"></span>
-          <span id="backendStatusText">Connecting to API...</span>
+        <div id="saveStatusBadge" class="status-pill status-saved" title="Shared database save state">
+          <span class="status-dot"></span>
+          <span id="saveStatusText">Saved to Shared DB</span>
         </div>
-        <button type="button" class="header-cta" onclick="showSection('generate')">
-          ⚡ Optimize Now
-        </button>
+        <div id="backendStatusBadge" class="status-pill status-connecting" title="Live sync connection">
+          <span class="status-dot"></span>
+          <span id="backendStatusText">Connecting...</span>
+        </div>
+        <button type="button" class="btn-outline-cream" onclick="showSection('demo')">▶ Try Interactive Demo</button>
       </div>
     </div>
-  </header>
 
-  <div class="nav-shell">
-    <nav id="navbar" aria-label="Primary Workspace Navigation">
+    <!-- Navigation Tabs -->
+    <nav class="main-nav" aria-label="Primary Navigation">
       <button type="button" class="nav-btn active" onclick="showSection('dashboard')">Dashboard</button>
-      <button type="button" class="nav-btn" onclick="showSection('groups')">Groups</button>
+      <button type="button" class="nav-btn" onclick="showSection('demo')">Demo &amp; Guide</button>
+      <button type="button" class="nav-btn" onclick="showSection('groups')">Classes / Groups</button>
       <button type="button" class="nav-btn" onclick="showSection('teachers')">Teachers</button>
       <button type="button" class="nav-btn" onclick="showSection('subjects')">Subjects</button>
       <button type="button" class="nav-btn" onclick="showSection('rooms')">Rooms</button>
-      <button type="button" class="nav-btn" onclick="showSection('settings')">Settings</button>
-      <button type="button" class="nav-btn" onclick="showSection('generate')">Generate</button>
-      <button type="button" class="nav-btn" onclick="showSection('results')">Results</button>
+      <button type="button" class="nav-btn" onclick="showSection('settings')">Working Hours</button>
+      <button type="button" class="nav-btn nav-accent" onclick="showSection('generate')">Generate</button>
+      <button type="button" class="nav-btn" onclick="showSection('results')">Results &amp; Edit</button>
       <button type="button" class="nav-btn" onclick="showSection('teacherTimetable')">Teacher Timetable</button>
       <button type="button" class="nav-btn" onclick="showSection('calendar')">Calendar</button>
     </nav>
+  </header>
+
+  <!-- Persistent Shared Workspace Scope Bar -->
+  <div class="scope-bar">
+    <div class="scope-bar-inner">
+      <div class="scope-controls">
+        <label class="scope-field">
+          <span>Branch</span>
+          <select id="activeBranchSelect" onchange="onScopeChange()">
+            <option value="ISE">ISE (Information Science)</option>
+            <option value="CSE">CSE (Computer Science)</option>
+            <option value="ECE">ECE (Electronics &amp; Comm.)</option>
+            <option value="AIML">AIML (AI &amp; Machine Learning)</option>
+          </select>
+        </label>
+
+        <div class="scope-field">
+          <span>Semester</span>
+          <div class="semester-toggle" role="group" aria-label="Semester selector">
+            <button type="button" id="semOddBtn" class="sem-btn active" onclick="setActiveSemester('Odd Semester')">Odd Semester</button>
+            <button type="button" id="semEvenBtn" class="sem-btn" onclick="setActiveSemester('Even Semester')">Even Semester</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="scope-meta">
+        <span id="activeScopeLabel" class="scope-chip">Active: ISE • Odd Semester</span>
+        <span id="syncVersionLabel" class="scope-chip">Sync v1</span>
+        <button type="button" class="btn-scope-refresh" onclick="manualSyncRefresh()" title="Fetch latest shared changes">↻ Sync Now</button>
+      </div>
+    </div>
   </div>
 
-  <main>
-    <div id="toastNotification" class="toast hidden"></div>
+  <!-- Error Alert Banner (shown if any save/load fails; never silently discards edits) -->
+  <div id="globalSaveErrorBanner" class="error-banner hidden" role="alert">
+    <span id="globalSaveErrorText">Could not save changes.</span>
+    <button type="button" class="btn-banner-close" onclick="hideSaveError()">Dismiss</button>
+  </div>
 
-    <!-- DASHBOARD -->
-    <section id="dashboard" class="section dashboard-section">
-      <div class="dashboard-hero">
-        <div class="hero-content">
-          <span class="hero-badge">SMART ACADEMIC SCHEDULING ENGINE</span>
-          <h2>Build Zero-Conflict Timetables in Seconds</h2>
+  <!-- Main Workspace -->
+  <main class="main-container">
+
+    <!-- 1. DASHBOARD SECTION -->
+    <section id="dashboard" class="section">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="hero-eyebrow">Collaborative Academic Scheduling</span>
+          <h2>One Shared Timetable Workspace for Every Branch &amp; Semester</h2>
           <p>
-            Coordinate student sections, faculty availability, laboratory constraints, and
-            academic holidays automatically using our C++ &amp; REST constraint solver.
+            Anyone opening this link can add or edit classes, faculty availability, subjects, rooms, and generated timetables.
+            Every change saves persistently to SQLite and syncs automatically to everyone currently viewing the site.
           </p>
-          <div class="hero-actions">
-            <button type="button" class="hero-primary" onclick="showSection('generate')">
-              ⚡ Generate Timetable
-            </button>
-            <button type="button" class="hero-secondary" onclick="showSection('calendar')">
-              Open Calendar
-            </button>
-            <button type="button" class="hero-secondary" onclick="showSection('results')">
-              View Latest Results
-            </button>
+          <div class="hero-cta-row">
+            <button type="button" class="btn-cream-solid" onclick="showSection('generate')">⚡ Generate Schedule Now</button>
+            <button type="button" class="btn-cream-outline" onclick="showSection('teacherTimetable')">👨‍🏫 Teacher Timetable Builder</button>
+            <button type="button" class="btn-cream-outline" onclick="showSection('demo')">▶ Step-by-Step Demo</button>
+          </div>
+        </div>
+        <div class="hero-side-panel">
+          <div class="hero-mini-label">Active Workspace Scope</div>
+          <div id="dashboardScopeTitle" class="hero-scope-value">ISE • Odd Semester</div>
+          <div class="hero-mini-list">
+            <div>✓ Persistent SQLite shared storage</div>
+            <div>✓ Cross-branch teacher collision guard</div>
+            <div>✓ Live multi-device SSE auto-refresh</div>
+            <div>✓ Editable slots &amp; CSV/Print export</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card" onclick="showSection('groups')">
+          <span class="stat-label">Classes / Student Groups</span>
+          <strong id="studentCount" class="stat-value">0</strong>
+          <span class="stat-foot">Scoped to active branch &amp; semester →</span>
+        </div>
+        <div class="stat-card" onclick="showSection('teachers')">
+          <span class="stat-label">Faculty Members</span>
+          <strong id="teacherCount" class="stat-value">0</strong>
+          <span class="stat-foot">Edit specialization &amp; availability →</span>
+        </div>
+        <div class="stat-card" onclick="showSection('subjects')">
+          <span class="stat-label">Subjects &amp; Labs</span>
+          <strong id="subjectCount" class="stat-value">0</strong>
+          <span class="stat-foot">Weekly periods &amp; room types →</span>
+        </div>
+        <div class="stat-card" onclick="showSection('rooms')">
+          <span class="stat-label">Shared Campus Rooms</span>
+          <strong id="roomCount" class="stat-value">0</strong>
+          <span class="stat-foot">Classrooms &amp; labs across campus →</span>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h3>Quick Actions &amp; Workspace Management</h3>
+            <p>Jump straight into sample exploration or customize your branch and semester schedule.</p>
+          </div>
+        </div>
+        <div class="quick-actions-grid">
+          <button type="button" class="action-tile" onclick="showSection('demo')">
+            <strong>▶ Guided 5-Step Demo</strong>
+            <span>Walk through sample vs custom mode step-by-step</span>
+          </button>
+          <button type="button" class="action-tile" onclick="showSection('results')">
+            <strong>📊 View Saved Timetable</strong>
+            <span>Inspect class grids, conflicts, and edit slots</span>
+          </button>
+          <button type="button" class="action-tile" onclick="showSection('teacherTimetable')">
+            <strong>👨‍🏫 Personal Faculty Timetable</strong>
+            <span>Build custom schedule for an individual teacher</span>
+          </button>
+          <button type="button" class="action-tile" onclick="resetSampleData()">
+            <strong>↻ Restore Full Sample Dataset</strong>
+            <span>Reload ISE, CSE, ECE &amp; Odd/Even demo data</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. DEMO & STEP-BY-STEP GUIDE SECTION -->
+    <section id="demo" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Interactive Demo &amp; Workflow Guide</h2>
+            <p>Follow the 5-step workflow using sample institutional data or clear this branch &amp; semester to test your own custom inputs.</p>
+          </div>
+          <div class="action-bar-inline">
+            <button type="button" id="demoSampleBtn" class="btn-blue" onclick="runDemoSampleFlow()">✨ Load Sample Data &amp; Generate</button>
+            <button type="button" id="demoCustomBtn" class="btn-outline-blue" onclick="switchToCustomMode()">📝 Switch to Custom Inputs</button>
           </div>
         </div>
 
-        <div class="hero-visual" aria-hidden="true">
-          <div class="hero-preview-grid">
-            <div class="preview-slot slot-a"><span>MON P1</span><strong>Algorithms • LAB1</strong></div>
-            <div class="preview-slot slot-b"><span>TUE P2</span><strong>Math III • R101</strong></div>
-            <div class="preview-slot slot-c"><span>WED P4</span><strong>DBMS Lab • LAB2</strong></div>
+        <div class="demo-mode-banner" id="demoModeBanner">
+          <strong>Current Workspace:</strong> Using shared persistent database for <span id="demoScopeName">ISE — Odd Semester</span>.
+          Changes saved here appear immediately for everyone opening this link.
+        </div>
+
+        <div class="demo-steps-grid">
+          <div class="demo-step-card">
+            <div class="step-badge">Step 1</div>
+            <h4>Enter Branch &amp; Inputs</h4>
+            <p>Select a Branch (<code>ISE</code>, <code>CSE</code>, <code>ECE</code>, <code>AIML</code>) and Semester (<code>Odd</code> / <code>Even</code>). Add or edit student groups, faculty availability, subjects, and rooms.</p>
+            <button type="button" class="btn-step-link" onclick="showSection('groups')">Open Inputs →</button>
           </div>
-          <div class="hero-floating-card">
-            <div class="hero-calendar-icon">▦</div>
-            <div>
-              <strong id="scheduleSummary">Conflict-Free</strong>
-              <span>Weekly Schedule Solver</span>
+
+          <div class="demo-step-card">
+            <div class="step-badge">Step 2</div>
+            <h4>Generate Conflict-Free Timetable</h4>
+            <p>The engine places subjects across working days while blocking teacher double-booking (even across concurrent branches), room collisions, and unavailable days.</p>
+            <button type="button" class="btn-step-link" onclick="showSection('generate')">Run Generator →</button>
+          </div>
+
+          <div class="demo-step-card">
+            <div class="step-badge">Step 3</div>
+            <h4>Review Scores &amp; Explanations</h4>
+            <p>Inspect class timetables, individual faculty timetables, optimization scores, and transparent reasons for any unscheduled class.</p>
+            <button type="button" class="btn-step-link" onclick="showSection('results')">Inspect Results →</button>
+          </div>
+
+          <div class="demo-step-card">
+            <div class="step-badge">Step 4</div>
+            <h4>Edit Any Entry or Slot</h4>
+            <p>Click <strong>Edit</strong> on any class, teacher, subject, or room—or click any period card in Results to change teacher/room/slot without regenerating.</p>
+            <button type="button" class="btn-step-link" onclick="showSection('teachers')">Try Editing →</button>
+          </div>
+
+          <div class="demo-step-card">
+            <div class="step-badge">Step 5</div>
+            <h4>Saved &amp; Shared Live</h4>
+            <p>Watch the top <strong>Saved to Shared DB</strong> &amp; <strong>Live Sync</strong> badges. Open this site in a second browser window or device to watch updates appear live.</p>
+            <button type="button" class="btn-step-link" onclick="manualSyncRefresh()">Verify Live Sync →</button>
+          </div>
+        </div>
+
+        <div class="sample-preview-box">
+          <h3>Sample Preset Overview (Included)</h3>
+          <ul>
+            <li><strong>ISE • Odd Semester:</strong> Sections <code>ISE-3A</code>, <code>ISE-3B</code>, <code>ISE-7A</code> with RAVI, PRIYA, MEERA, ANIL, SURESH</li>
+            <li><strong>ISE • Even Semester:</strong> Sections <code>ISE-4A</code>, <code>ISE-6A</code> with Discrete Math, Advanced DBMS, Web Engineering</li>
+            <li><strong>CSE • Odd Semester:</strong> Sections <code>CSE-5A</code>, <code>CSE-5B</code> sharing faculty safely across branches (zero collision with ISE)</li>
+            <li><strong>CSE • Even Semester &amp; ECE:</strong> Dedicated independent section loads, labs, and working-hour presets</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. STUDENT GROUPS SECTION -->
+    <section id="groups" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Classes &amp; Student Groups</h2>
+            <p>Manage sections for the selected branch &amp; semester. Edits save immediately for all users.</p>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3">
+          <div class="form-group">
+            <label for="groupName">Group / Section Name</label>
+            <input type="text" id="groupName" placeholder="e.g. ISE-3A" />
+          </div>
+          <div class="form-group">
+            <label for="groupCount">Student Strength</label>
+            <input type="number" id="groupCount" min="1" placeholder="e.g. 60" />
+          </div>
+          <div class="form-actions-end">
+            <button type="button" class="btn-blue" onclick="addGroup()">+ Save Class Group</button>
+          </div>
+        </div>
+
+        <div id="groupList" class="data-list"></div>
+      </div>
+    </section>
+
+    <!-- 4. TEACHERS SECTION -->
+    <section id="teachers" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Faculty &amp; Availability</h2>
+            <p>Define teachers, subject expertise, and available teaching days (e.g. <code>Mon,Tue,Wed,Thu</code>) for this branch &amp; semester.</p>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-4">
+          <div class="form-group">
+            <label for="teacherName">Teacher Name</label>
+            <input type="text" id="teacherName" placeholder="e.g. PRIYA" />
+          </div>
+          <div class="form-group">
+            <label for="teacherSubject">Primary Subject</label>
+            <input type="text" id="teacherSubject" placeholder="e.g. DBMS" />
+          </div>
+          <div class="form-group">
+            <label for="teacherAvailability">Available Days</label>
+            <input type="text" id="teacherAvailability" placeholder="Mon,Tue,Wed,Thu,Fri" />
+          </div>
+          <div class="form-actions-end">
+            <button type="button" class="btn-blue" onclick="addTeacher()">+ Save Teacher</button>
+          </div>
+        </div>
+
+        <div id="teacherList" class="data-list"></div>
+      </div>
+    </section>
+
+    <!-- 5. SUBJECTS SECTION -->
+    <section id="subjects" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Subjects &amp; Weekly Periods</h2>
+            <p>Assign courses, teachers, target student sections, weekly hours, and classroom/lab room requirements.</p>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-5">
+          <div class="form-group">
+            <label for="subjectName">Subject Name</label>
+            <input type="text" id="subjectName" placeholder="e.g. DBMS Lab" />
+          </div>
+          <div class="form-group">
+            <label for="subjectTeacher">Assigned Teacher</label>
+            <input type="text" id="subjectTeacher" placeholder="e.g. PRIYA" />
+          </div>
+          <div class="form-group">
+            <label for="subjectPeriods">Periods / Week</label>
+            <input type="number" id="subjectPeriods" min="1" max="20" placeholder="e.g. 4" />
+          </div>
+          <div class="form-group">
+            <label for="subjectGroup">Student Group</label>
+            <input type="text" id="subjectGroup" placeholder="e.g. ISE-3A" />
+          </div>
+          <div class="form-group">
+            <label for="subjectRoomType">Room Type</label>
+            <input type="text" id="subjectRoomType" placeholder="Classroom or Lab" />
+          </div>
+        </div>
+        <div class="form-row-right">
+          <button type="button" class="btn-blue" onclick="addSubject()">+ Save Subject</button>
+        </div>
+
+        <div id="subjectList" class="data-list"></div>
+      </div>
+    </section>
+
+    <!-- 6. ROOMS SECTION -->
+    <section id="rooms" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Shared Campus Rooms &amp; Labs</h2>
+            <p>Campus rooms are shared across all branches to prevent two departments from booking the same room simultaneously.</p>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-4">
+          <div class="form-group">
+            <label for="roomName">Room / Lab Name</label>
+            <input type="text" id="roomName" placeholder="e.g. ROOM101 or LAB1" />
+          </div>
+          <div class="form-group">
+            <label for="roomCapacity">Seating Capacity</label>
+            <input type="number" id="roomCapacity" min="1" placeholder="e.g. 70" />
+          </div>
+          <div class="form-group">
+            <label for="roomType">Room Type</label>
+            <input type="text" id="roomType" placeholder="Classroom or Lab" />
+          </div>
+          <div class="form-actions-end">
+            <button type="button" class="btn-blue" onclick="addRoom()">+ Save Room</button>
+          </div>
+        </div>
+
+        <div id="roomList" class="data-list"></div>
+      </div>
+    </section>
+
+    <!-- 7. SETTINGS SECTION -->
+    <section id="settings" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Working Hours &amp; Constraints</h2>
+            <p>Saved independently per selected Branch &amp; Semester so each department controls its own weekly grid.</p>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3">
+          <div class="form-group">
+            <label for="workingDays">Working Days per Week (1–7)</label>
+            <input type="number" id="workingDays" value="5" min="1" max="7" />
+          </div>
+          <div class="form-group">
+            <label for="periodsPerDay">Periods per Day (1–12)</label>
+            <input type="number" id="periodsPerDay" value="6" min="1" max="12" />
+          </div>
+          <div class="form-actions-end">
+            <button type="button" class="btn-blue" onclick="saveSettings()">💾 Save Working Hours</button>
+          </div>
+        </div>
+        <p id="settingsMessage" class="feedback-line"></p>
+      </div>
+    </section>
+
+    <!-- 8. GENERATE SECTION -->
+    <section id="generate" class="section hidden">
+      <div class="panel-card generate-card">
+        <h2>Generate Conflict-Free Timetable</h2>
+        <p>
+          Optimizes weekly classes for the active Branch &amp; Semester while validating teacher availability,
+          room capacities, and cross-branch faculty schedules in the same semester.
+        </p>
+        <div class="generate-summary-strip" id="generatePreflightInfo">
+          <span>Active scope loaded and ready for generation.</span>
+        </div>
+        <div class="action-bar-inline center-row">
+          <button type="button" id="generateBtn" class="btn-blue btn-large" onclick="generateTimetable()">
+            ⚡ Generate &amp; Save Timetable
+          </button>
+          <button type="button" class="btn-outline-blue" onclick="showSection('results')">View Saved Results →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. RESULTS & COLLABORATIVE EDITOR SECTION -->
+    <section id="results" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Generated Timetable &amp; Validation Report</h2>
+            <p>Click any scheduled card inside the grid below to edit its Teacher, Room, Subject, Day, or Period and save for everyone.</p>
+          </div>
+          <div class="action-bar-inline">
+            <button type="button" class="btn-outline-blue" onclick="exportToCSV()">⬇ Export CSV</button>
+            <button type="button" class="btn-outline-blue" onclick="printTimetable()">🖨 Print / PDF</button>
+            <button type="button" class="btn-blue" onclick="generateTimetable()">↻ Re-Optimize</button>
+          </div>
+        </div>
+
+        <!-- Validation & Unscheduled Diagnostics -->
+        <div id="validationReport" class="validation-panel"></div>
+
+        <div class="results-summary-grid">
+          <div id="optimizationSummary"></div>
+          <div id="scoreBreakdown"></div>
+        </div>
+
+        <div class="results-subgrid">
+          <div>
+            <h3 class="sub-heading">Teacher Workload Summary</h3>
+            <div id="teacherWorkload" class="mini-card-grid"></div>
+          </div>
+          <div>
+            <h3 class="sub-heading">Campus Room Utilization</h3>
+            <div id="roomUtilization" class="mini-card-grid"></div>
+          </div>
+        </div>
+
+        <div id="timetableOutput" class="timetable-container"></div>
+      </div>
+    </section>
+
+    <!-- 10. PERSONAL TEACHER TIMETABLE SECTION -->
+    <section id="teacherTimetable" class="section hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Personal Teacher Timetable &amp; Faculty Builder</h2>
+            <p>Inspect any faculty member's weekly schedule across branches &amp; semesters, or enter custom teacher constraints to generate a tailored timetable.</p>
+          </div>
+          <div class="action-bar-inline">
+            <button type="button" id="generatePersonalBtn" class="btn-blue" onclick="generatePersonalTeacherTimetable()">⚡ Refresh &amp; Optimize Active Branch</button>
+            <button type="button" class="btn-outline-blue" onclick="exportPersonalTeacherCSV()">⬇ Export Teacher CSV</button>
+          </div>
+        </div>
+
+        <!-- Custom Personal Teacher Generator Form -->
+        <div class="custom-teacher-builder">
+          <div class="builder-header">
+            <h3>Create or Update an Individual Teacher's Timetable</h3>
+            <span>Saves into the shared database and updates all views automatically</span>
+          </div>
+
+          <div class="form-grid form-grid-4">
+            <div class="form-group">
+              <label for="ptBranch">Branch</label>
+              <select id="ptBranch">
+                <option value="ISE">ISE</option>
+                <option value="CSE">CSE</option>
+                <option value="ECE">ECE</option>
+                <option value="AIML">AIML</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ptSemester">Semester</label>
+              <select id="ptSemester">
+                <option value="Odd Semester">Odd Semester</option>
+                <option value="Even Semester">Even Semester</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ptTeacherName">Teacher Name</label>
+              <input type="text" id="ptTeacherName" placeholder="e.g. DR_KAVITHA" />
+            </div>
+            <div class="form-group">
+              <label for="ptAvailability">Available Days</label>
+              <input type="text" id="ptAvailability" value="Mon,Tue,Wed,Thu,Fri" placeholder="Mon,Tue,Wed,Thu" />
             </div>
           </div>
-        </div>
-      </div>
 
-      <div class="dashboard-heading">
-        <div>
-          <h2>System Overview</h2>
-          <p>Live database records synchronized from SQLite persistence</p>
-        </div>
-        <span class="dashboard-status"><span class="status-dot-sm"></span> Engine Ready</span>
-      </div>
-
-      <div class="dashboard-cards">
-        <div class="card dashboard-card groups-card" onclick="showSection('groups')" style="cursor: pointer;">
-          <div class="card-top">
-            <div class="card-icon">G</div>
-            <span class="card-label">STUDENT DATA</span>
+          <div class="form-grid form-grid-5">
+            <div class="form-group">
+              <label for="ptSubject">Subject Name</label>
+              <input type="text" id="ptSubject" placeholder="e.g. Machine Learning" />
+            </div>
+            <div class="form-group">
+              <label for="ptGroup">Class / Section</label>
+              <input type="text" id="ptGroup" placeholder="e.g. ISE-5A" />
+            </div>
+            <div class="form-group">
+              <label for="ptStudents">Students</label>
+              <input type="number" id="ptStudents" value="55" min="1" />
+            </div>
+            <div class="form-group">
+              <label for="ptPeriods">Periods / Week</label>
+              <input type="number" id="ptPeriods" value="4" min="1" max="15" />
+            </div>
+            <div class="form-group">
+              <label for="ptRoomType">Room Type</label>
+              <select id="ptRoomType">
+                <option value="Classroom">Classroom</option>
+                <option value="Lab">Lab</option>
+              </select>
+            </div>
           </div>
-          <h3>Groups</h3>
-          <p id="studentCount">0</p>
-          <div class="card-footer"><span>Manage sections</span><span>→</span></div>
-        </div>
 
-        <div class="card dashboard-card teachers-card" onclick="showSection('teachers')" style="cursor: pointer;">
-          <div class="card-top">
-            <div class="card-icon">T</div>
-            <span class="card-label">FACULTY DATA</span>
-          </div>
-          <h3>Teachers</h3>
-          <p id="teacherCount">0</p>
-          <div class="card-footer"><span>Manage faculty</span><span>→</span></div>
-        </div>
-
-        <div class="card dashboard-card subjects-card" onclick="showSection('subjects')" style="cursor: pointer;">
-          <div class="card-top">
-            <div class="card-icon">S</div>
-            <span class="card-label">ACADEMIC DATA</span>
-          </div>
-          <h3>Subjects</h3>
-          <p id="subjectCount">0</p>
-          <div class="card-footer"><span>Configure courses</span><span>→</span></div>
-        </div>
-
-        <div class="card dashboard-card rooms-card" onclick="showSection('rooms')" style="cursor: pointer;">
-          <div class="card-top">
-            <div class="card-icon">R</div>
-            <span class="card-label">RESOURCE DATA</span>
-          </div>
-          <h3>Rooms</h3>
-          <p id="roomCount">0</p>
-          <div class="card-footer"><span>Rooms &amp; labs</span><span>→</span></div>
-        </div>
-      </div>
-
-      <div class="quick-access">
-        <div>
-          <h3>Quick Access &amp; Database Controls</h3>
-          <p>Jump straight to any module or restore the default sample academic dataset.</p>
-        </div>
-        <div class="quick-buttons">
-          <button type="button" onclick="showSection('groups')">Manage Groups</button>
-          <button type="button" onclick="showSection('teachers')">Manage Teachers</button>
-          <button type="button" onclick="showSection('subjects')">Manage Subjects</button>
-          <button type="button" onclick="showSection('rooms')">Manage Rooms</button>
-          <button type="button" onclick="showSection('results')">View Results</button>
-          <button type="button" onclick="showSection('teacherTimetable')">Teacher Timetables</button>
-          <button type="button" class="btn-reset" onclick="resetSampleData()">↺ Reset Sample Data</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- GROUPS -->
-    <section id="groups" class="section hidden">
-      <div class="section-header">
-        <div>
-          <h2>Student Groups</h2>
-          <p class="section-desc">Manage class sections and student capacities stored persistently in SQLite.</p>
-        </div>
-      </div>
-      <div class="form-row">
-        <input type="text" id="groupName" placeholder="Group Name (e.g. ISE-A)">
-        <input type="number" id="groupCount" placeholder="Students (e.g. 60)" min="1">
-        <button type="button" onclick="addGroup()">+ Add Group</button>
-      </div>
-      <div id="groupList" class="data-list"></div>
-    </section>
-
-    <!-- TEACHERS -->
-    <section id="teachers" class="section hidden">
-      <div class="section-header">
-        <div>
-          <h2>Teachers</h2>
-          <p class="section-desc">Manage faculty members, primary subject expertise, and available weekdays (e.g. Mon,Tue,Wed).</p>
-        </div>
-      </div>
-      <div class="form-row">
-        <input type="text" id="teacherName" placeholder="Teacher Name (e.g. RAVI)">
-        <input type="text" id="teacherSubject" placeholder="Subject (e.g. MATHEMATICS)">
-        <input type="text" id="teacherAvailability" placeholder="Availability (e.g. Mon,Tue,Wed)">
-        <button type="button" onclick="addTeacher()">+ Add Teacher</button>
-      </div>
-      <div id="teacherList" class="data-list"></div>
-    </section>
-
-    <!-- SUBJECTS -->
-    <section id="subjects" class="section hidden">
-      <div class="section-header">
-        <div>
-          <h2>Subjects</h2>
-          <p class="section-desc">Assign courses to teachers, student groups, room types, and weekly period targets.</p>
-        </div>
-      </div>
-      <div class="form-row">
-        <input type="text" id="subjectName" placeholder="Subject Name">
-        <input type="text" id="subjectTeacher" placeholder="Teacher Name">
-        <input type="number" id="subjectPeriods" placeholder="Periods / Week" min="1" max="20">
-        <input type="text" id="subjectGroup" placeholder="Assigned Group">
-        <input type="text" id="subjectRoomType" placeholder="Room Type (CLASSROOM or LAB)">
-        <button type="button" onclick="addSubject()">+ Add Subject</button>
-      </div>
-      <div id="subjectList" class="data-list"></div>
-    </section>
-
-    <!-- ROOMS -->
-    <section id="rooms" class="section hidden">
-      <div class="section-header">
-        <div>
-          <h2>Rooms &amp; Laboratories</h2>
-          <p class="section-desc">Define classrooms and labs with seating capacities and room types.</p>
-        </div>
-      </div>
-      <div class="form-row">
-        <input type="text" id="roomName" placeholder="Room Name (e.g. ROOM101, LAB1)">
-        <input type="number" id="roomCapacity" placeholder="Capacity (e.g. 60)" min="1">
-        <input type="text" id="roomType" placeholder="Type (CLASSROOM or LAB)">
-        <button type="button" onclick="addRoom()">+ Add Room</button>
-      </div>
-      <div id="roomList" class="data-list"></div>
-    </section>
-
-    <!-- SETTINGS -->
-    <section id="settings" class="section hidden">
-      <div class="section-header">
-        <div>
-          <h2>Timetable Settings</h2>
-          <p class="section-desc">Configure weekly schedule limits passed directly into the optimization engine.</p>
-        </div>
-      </div>
-      <div class="settings-form">
-        <div class="form-group">
-          <label for="workingDays">Working Days (Per Week)</label>
-          <input type="number" id="workingDays" value="5" min="1" max="7">
-        </div>
-        <div class="form-group">
-          <label for="periodsPerDay">Periods Per Day</label>
-          <input type="number" id="periodsPerDay" value="6" min="1" max="12">
-        </div>
-        <button type="button" onclick="saveSettings()">Save Settings</button>
-        <span id="settingsMessage" class="settings-message"></span>
-      </div>
-    </section>
-
-    <!-- GENERATE -->
-    <section id="generate" class="section hidden">
-      <div class="generate-card">
-        <span class="hero-badge">CONSTRAINT SOLVER</span>
-        <h2>Generate Conflict-Free Timetable</h2>
-        <p class="generate-desc">
-          Invoke the backend C++ / JavaScript constraint solver. It checks zero teacher collisions,
-          room capacity fit, availability windows, and spreads lectures evenly across the week.
-        </p>
-        <div class="generate-action-box">
-          <button type="button" id="generateBtn" class="btn-generate" onclick="generateTimetable()">
-            ⚡ Run Optimization Engine
-          </button>
-          <div id="generateLoader" class="loader-container hidden">
-            <div class="spinner"></div>
-            <span>Solving constraints &amp; optimizing schedule...</span>
+          <div class="form-row-right">
+            <button type="button" id="ptSubmitBtn" class="btn-blue" onclick="submitCustomTeacherTimetable()">
+              📅 Generate &amp; Save Teacher Timetable
+            </button>
           </div>
         </div>
-        <p id="searchProcess" class="search-process-text"></p>
-      </div>
-    </section>
 
-    <!-- RESULTS -->
-    <section id="results" class="section hidden">
-      <div class="results-top-bar">
-        <div>
-          <h2>Generated Timetable</h2>
-          <p class="section-desc">Inspect weekly schedules, export CSV, or print clean hardcopies.</p>
-        </div>
-        <div class="results-actions">
-          <button type="button" class="btn-secondary" onclick="exportCSV()">📥 Export CSV</button>
-          <button type="button" onclick="printTimetable()">🖨️ Print Timetable</button>
-        </div>
-      </div>
-
-      <div id="timetableOutput"></div>
-
-      <div class="analytics-section">
-        <div class="analytics-grid">
-          <div class="analytics-card">
-            <h2>Optimization Summary</h2>
-            <div id="optimizationSummary"></div>
-            <div id="scoreBreakdown"></div>
+        <!-- Existing Selector & Cross-Semester Scope Controls -->
+        <div class="teacher-selector-bar">
+          <div class="form-group selector-select-wrap">
+            <label for="personalTeacherSelect">Inspect Teacher Schedule</label>
+            <select id="personalTeacherSelect" onchange="onPersonalTeacherChange()">
+              <option value="">Choose a teacher...</option>
+            </select>
           </div>
-          <div class="analytics-card">
-            <h2>Teacher Workload</h2>
-            <div id="teacherWorkload"></div>
-          </div>
-          <div class="analytics-card">
-            <h2>Room Utilization</h2>
-            <div id="roomUtilization"></div>
+          <div class="form-group">
+            <label for="teacherScopeFilter">Cross-Branch / Semester Filter</label>
+            <select id="teacherScopeFilter" onchange="renderTeacherTimetableSection()">
+              <option value="ALL">All Branches &amp; Both Semesters</option>
+              <option value="ACTIVE_SEM">Active Semester Across All Branches</option>
+              <option value="ACTIVE_EXACT">Active Branch &amp; Semester Only</option>
+            </select>
           </div>
         </div>
-      </div>
-    </section>
+        <div id="teacherSelectorPills" class="teacher-pills"></div>
 
-    <!-- PERSONAL TEACHER TIMETABLE & FACULTY MATRIX -->
-    <section id="teacherTimetable" class="section hidden">
-      <div class="results-top-bar">
-        <div>
-          <h2>Personal Teacher Timetable</h2>
-          <p class="section-desc">
-            Select any teacher to generate or view their personal weekly class schedule, free periods, and faculty workload matrix.
-          </p>
-        </div>
-        <div class="results-actions">
-          <button type="button" class="btn-secondary" onclick="exportPersonalTeacherCSV()">📥 Export Teacher CSV</button>
-          <button type="button" onclick="printTimetable()">🖨️ Print Schedule</button>
-        </div>
-      </div>
+        <div id="personalTeacherOutput" class="timetable-container"></div>
 
-      <div class="teacher-control-bar">
-        <div class="teacher-select-group">
-          <label for="personalTeacherSelect">Select Teacher</label>
-          <select id="personalTeacherSelect" onchange="onPersonalTeacherChange()">
-            <option value="">Choose a teacher...</option>
-          </select>
-        </div>
-        <button type="button" id="generatePersonalBtn" class="hero-primary" onclick="generatePersonalTeacherTimetable()">
-          ⚡ Generate Personal Timetable
-        </button>
-      </div>
-
-      <div id="teacherSelectorPills" class="teacher-pills"></div>
-
-      <div id="personalTeacherOutput"></div>
-
-      <div class="faculty-matrix-block">
-        <div class="matrix-heading-row">
-          <div>
-            <h3>All-Faculty Hours &amp; Free Periods Overview</h3>
-            <p class="section-desc">Click any teacher row to open their personal weekly timetable above.</p>
-          </div>
+        <div class="matrix-section-header">
+          <h3>All-Faculty Weekly Hours &amp; Free-Period Matrix</h3>
+          <p>Click any teacher row to view their personal weekly grid above.</p>
         </div>
         <div id="facultyMatrixOutput"></div>
       </div>
     </section>
 
-    <!-- ACADEMIC CALENDAR -->
+    <!-- 11. ACADEMIC CALENDAR SECTION -->
     <section id="calendar" class="section hidden">
-      <div class="calendar-title-row">
-        <div>
-          <h2>Academic Calendar</h2>
-          <p class="calendar-subtitle">
-            View date-wise working days, holidays, and full scheduled timetables for any chosen date.
-          </p>
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Academic Calendar &amp; Date-Wise Timetable</h2>
+            <p>View class schedules mapped onto real calendar dates and manage shared institutional holidays.</p>
+          </div>
         </div>
-        <div class="calendar-year-box">
-          <label for="calendarYear">Year</label>
-          <input type="number" id="calendarYear" min="2020" max="2100">
+
+        <div class="calendar-layout">
+          <div class="calendar-panel">
+            <div class="calendar-nav">
+              <button type="button" class="btn-outline-blue" onclick="changeMonth(-1)">◀ Prev</button>
+              <h3 id="currentMonthYear">Month Year</h3>
+              <button type="button" class="btn-outline-blue" onclick="changeMonth(1)">Next ▶</button>
+            </div>
+            <div id="calendarGrid" class="calendar-grid"></div>
+          </div>
+
+          <div class="calendar-side">
+            <div id="dateWiseSchedule" class="date-schedule-box">
+              <div class="empty-state">Select a calendar date to view that day's classes.</div>
+            </div>
+
+            <div class="holiday-box">
+              <h4>Shared Institutional Holidays</h4>
+              <div class="form-grid form-grid-2">
+                <input type="date" id="holidayDate" />
+                <input type="text" id="holidayName" placeholder="Holiday title" />
+              </div>
+              <button type="button" class="btn-blue full-btn" onclick="addHoliday()">+ Add Holiday</button>
+              <div id="holidayList" class="holiday-list"></div>
+            </div>
+          </div>
         </div>
-      </div>
-
-      <div class="calendar-controls">
-        <button type="button" class="btn-secondary" onclick="previousCalendarMonth()">← Previous</button>
-        <h3 id="calendarMonthTitle"></h3>
-        <button type="button" class="btn-secondary" onclick="nextCalendarMonth()">Next →</button>
-      </div>
-
-      <div class="calendar-legend">
-        <span><span class="calendar-legend-dot working-dot"></span> Working Day</span>
-        <span><span class="calendar-legend-dot holiday-dot"></span> Holiday</span>
-        <span><span class="calendar-legend-dot today-dot"></span> Today</span>
-      </div>
-
-      <div id="calendarGrid" class="calendar-grid"></div>
-
-      <div id="selectedDatePanel" class="selected-date-panel">
-        <div class="result-box">
-          <h3>Select a date</h3>
-          <p>Click any date in the calendar above to view its status and timetable schedule.</p>
-        </div>
-      </div>
-
-      <div class="holiday-manager">
-        <h3>Manage Academic Holidays</h3>
-        <p>Add holidays to the database. Classes will automatically be marked free on these dates.</p>
-        <div class="form-row">
-          <input type="date" id="holidayDate">
-          <input type="text" id="holidayName" placeholder="Holiday Name (e.g. Republic Day)">
-          <input type="text" id="holidayType" placeholder="Holiday Type (e.g. Public Holiday)">
-          <button type="button" onclick="addCustomHoliday()">+ Add Holiday</button>
-        </div>
-        <div id="holidayList" class="holiday-list"></div>
       </div>
     </section>
   </main>
 
+  <!-- Edit Modal (Used for editing Classes, Teachers, Subjects, Rooms & Timetable Slots) -->
+  <div id="editModalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="editModalTitle">Edit Item</h3>
+        <button type="button" class="modal-close-btn" onclick="closeEditModal()">✕</button>
+      </div>
+      <div id="editModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline-blue" onclick="closeEditModal()">Cancel</button>
+        <button type="button" id="editModalSaveBtn" class="btn-blue" onclick="saveActiveEditModal()">💾 Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>Smart Timetable Optimizer • Dual-Color Blue &amp; Cream Edition • Real-Time Shared SQLite Persistence</p>
+  </footer>
+
   <script src="script.js"></script>
 </body>
-
 </html>

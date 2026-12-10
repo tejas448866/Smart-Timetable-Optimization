@@ -122,8 +122,92 @@ const server = app.listen(5001, async () => {
         assert(Array.isArray(personalRes.timetable), 'Expected teacher timetable array');
         console.log(`  ✓ /api/timetable/teacher/${teacherName} returned ${personalRes.totalHours} period(s)\n`);
 
+        // 14. PUT edit persistence across entities
+        console.log('Test 14: Shared PUT edits on group & teacher');
+        const tempG = await post('/api/groups', { name: 'TEMP-EDIT', students: 40, branch: 'AIML', semester: 'Odd Semester' });
+        assert.strictEqual(tempG.success, true);
+        const updG = await put(`/api/groups/${tempG.data.id}`, { name: 'AIML-1A', students: 52 });
+        assert.strictEqual(updG.success, true);
+        assert.strictEqual(updG.data.name, 'AIML-1A');
+        assert.strictEqual(updG.data.students, 52);
+        await del(`/api/groups/${tempG.data.id}`);
+        console.log('  ✓ PUT /api/groups/:id saved edit cleanly\n');
+
+        // 15. Branch & Semester separation (CSE Even Semester vs ISE Odd Semester)
+        console.log('Test 15: Multi-branch & Both-Semester separation + generation');
+        const cseEvenGroups = await get('/api/groups?branch=CSE&semester=Even%20Semester');
+        assert.strictEqual(cseEvenGroups.success, true);
+        assert(cseEvenGroups.data.some(g => g.name.startsWith('CSE-')), 'Expected seeded CSE Even Semester groups');
+        const cseEvenGen = await post('/api/generate', { branch: 'CSE', semester: 'Even Semester' });
+        assert.strictEqual(cseEvenGen.success, true);
+        assert.strictEqual(cseEvenGen.branch, 'CSE');
+        assert.strictEqual(cseEvenGen.semester, 'Even Semester');
+        assert(cseEvenGen.validation && cseEvenGen.validation.valid === true, 'Expected conflict-free CSE Even Semester schedule');
+        console.log(`  ✓ Generated conflict-free CSE Even Semester timetable (${cseEvenGen.timetable.length} slots)\n`);
+
+        // 16. Cross-branch teacher collision prevention within the same semester
+        console.log('Test 16: Cross-branch teacher collision prevention (ISE Odd vs CSE Odd)');
+        const iseOddGen = await post('/api/generate', { branch: 'ISE', semester: 'Odd Semester' });
+        const cseOddGen = await post('/api/generate', { branch: 'CSE', semester: 'Odd Semester' });
+        assert.strictEqual(iseOddGen.success, true);
+        assert.strictEqual(cseOddGen.success, true);
+        const iseTeacherSlots = new Set(iseOddGen.timetable.map(s => `${s.teacher}|${s.dayIndex}|${s.period}`));
+        for (const slot of cseOddGen.timetable) {
+            const key = `${slot.teacher}|${slot.dayIndex}|${slot.period}`;
+            assert(!iseTeacherSlots.has(key), `Cross-branch collision detected for ${key}`);
+        }
+        console.log('  ✓ Verified 0 cross-branch teacher collisions between ISE Odd and CSE Odd!\n');
+
+        // 17. Unscheduled class explanation when constraints are impossible
+        console.log('Test 17: Unscheduled explanation when teacher unavailable');
+        const impossibleGen = await post('/api/generate', {
+            branch: 'ECE',
+            semester: 'Even Semester',
+            groups: [{ name: 'TEST-X', students: 40 }],
+            teachers: [{ name: 'DOC-TEST', subject: 'Physics', availability: 'Sunday' }],
+            subjects: [{ name: 'Physics', teacher: 'DOC-TEST', periods: 2, group: 'TEST-X', roomType: 'Classroom' }],
+            rooms: [{ name: 'R101', capacity: 60, type: 'Classroom' }],
+            settings: { workingDays: 5, periodsPerDay: 6 },
+            ignoreExternalConflicts: true
+        });
+        assert.strictEqual(impossibleGen.success, true);
+        assert.strictEqual(impossibleGen.validation.valid, false);
+        assert(impossibleGen.validation.unscheduled.length === 1, 'Expected 1 unscheduled explanation');
+        assert(impossibleGen.validation.unscheduled[0].reason.includes('available days'), 'Expected availability explanation');
+        console.log('  ✓ Unscheduled diagnostic explanation verified:', impossibleGen.validation.unscheduled[0].reason, '\n');
+
+        // 18. Personal Teacher Generator & Collaborative Manual Edit Persistence
+        console.log('Test 18: Personal teacher timetable generator + collaborative manual save');
+        const customTeacherRes = await post('/api/generate-teacher', {
+            branch: 'AIML',
+            semester: 'Even Semester',
+            teacherName: 'DR_SHARMA',
+            availability: 'Mon,Tue,Wed,Thu',
+            workingDays: 5,
+            periodsPerDay: 6,
+            courses: [
+                { subject: 'Machine Learning', group: 'AIML-6A', students: 50, periodsPerWeek: 3, roomType: 'Classroom' }
+            ]
+        });
+        assert.strictEqual(customTeacherRes.success, true);
+        assert.strictEqual(customTeacherRes.teacherName, 'DR_SHARMA');
+        assert.strictEqual(customTeacherRes.weeklyHours, 3);
+        const editTt = await put('/api/timetable/latest?branch=AIML&semester=Even%20Semester', {
+            timetable: customTeacherRes.timetable
+        });
+        assert.strictEqual(editTt.success, true);
+        assert.strictEqual(editTt.editedManually, true);
+        console.log('  ✓ Personal teacher timetable & collaborative edit saved cleanly\n');
+
+        // 19. Sync state & SSE check
+        console.log('Test 19: Real-time sync version & persistence reset to clean sample');
+        const syncBefore = await get('/api/sync');
+        assert(syncBefore.version >= 2, 'Expected sync version to advance on edits');
+        await post('/api/reset', { mode: 'sample' });
+        console.log(`  ✓ Sync state active at version v${syncBefore.version}; clean sample restored\n`);
+
         console.log('====================================================');
-        console.log('🎉 ALL 13 TESTS PASSED SUCCESSFULLY!');
+        console.log('🎉 ALL 19 TESTS PASSED SUCCESSFULLY!');
         console.log('====================================================\n');
         process.exit(0);
     } catch (err) {
@@ -141,6 +225,10 @@ function get(path) {
 
 function post(path, body) {
     return makeRequest('POST', path, body);
+}
+
+function put(path, body) {
+    return makeRequest('PUT', path, body);
 }
 
 function del(path) {

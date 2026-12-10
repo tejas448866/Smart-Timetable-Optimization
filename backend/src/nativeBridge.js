@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { optimizeTimetable } = require('./optimizer');
+const { optimizeTimetable, validateTimetable } = require('./optimizer');
 
 const BACKEND_DIR = path.resolve(__dirname, '..');
 const INPUT_PATH = path.join(BACKEND_DIR, 'input.txt');
@@ -82,11 +82,11 @@ function parseOutputFile(rooms) {
     return timetable;
 }
 
-function runNativeOptimization({ groups, teachers, subjects, rooms, settings }) {
+function runNativeOptimization({ groups, teachers, subjects, rooms, settings, externalBusySlots = [] }) {
     const exe = getExecutablePath();
-    if (!exe || process.env.NATIVE_ENGINE === 'false') {
-        console.log('[NativeBridge] Using built-in JavaScript optimizer.');
-        return optimizeTimetable({ groups, teachers, subjects, rooms, settings });
+    if (!exe || process.env.NATIVE_ENGINE === 'false' || (externalBusySlots && externalBusySlots.length > 0)) {
+        console.log('[NativeBridge] Using JavaScript constraint optimizer (multi-scope conflict validation active).');
+        return optimizeTimetable({ groups, teachers, subjects, rooms, settings, externalBusySlots });
     }
 
     try {
@@ -109,16 +109,30 @@ function runNativeOptimization({ groups, teachers, subjects, rooms, settings }) 
         if (result.status === 0) {
             const timetable = parseOutputFile(rooms);
             if (timetable && timetable.length > 0) {
-                console.log(`[NativeBridge] Successfully generated ${timetable.length} assignments via native C++ engine.`);
-                // Compute metrics
-                const jsResult = optimizeTimetable({ groups, teachers, subjects, rooms, settings });
-                return {
-                    success: true,
-                    engine: 'C++ Native Solver (main.exe)',
-                    score: jsResult.score,
-                    metrics: jsResult.metrics,
-                    timetable
-                };
+                const validation = validateTimetable({
+                    timetable,
+                    groups,
+                    teachers,
+                    subjects,
+                    rooms,
+                    workingDays: Number(settings?.workingDays || 5),
+                    periodsPerDay: Number(settings?.periodsPerDay || 6),
+                    externalBusySlots
+                });
+
+                if (validation.conflicts.length === 0 && validation.unscheduled.length === 0) {
+                    console.log(`[NativeBridge] Successfully generated ${timetable.length} conflict-free assignments via native C++ engine.`);
+                    const jsResult = optimizeTimetable({ groups, teachers, subjects, rooms, settings, externalBusySlots });
+                    return {
+                        success: true,
+                        engine: 'C++ Native Solver (main.exe)',
+                        score: jsResult.score,
+                        metrics: jsResult.metrics,
+                        validation,
+                        timetable
+                    };
+                }
+                console.warn('[NativeBridge] Native solver output had conflicts or missing periods; falling back to conflict-safe JS engine.');
             }
         }
 
@@ -127,7 +141,7 @@ function runNativeOptimization({ groups, teachers, subjects, rooms, settings }) 
         console.warn('[NativeBridge] Native execution error, falling back to JS optimizer:', err.message);
     }
 
-    return optimizeTimetable({ groups, teachers, subjects, rooms, settings });
+    return optimizeTimetable({ groups, teachers, subjects, rooms, settings, externalBusySlots });
 }
 
 module.exports = {
